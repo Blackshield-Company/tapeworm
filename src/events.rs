@@ -1,5 +1,7 @@
 use crate::app::{App, Focus};
-use crossterm::event::{self, Event as CrosstermEvent, KeyCode, KeyEvent, KeyModifiers};
+use crossterm::event::{
+    self, Event as CrosstermEvent, KeyCode, KeyEvent, KeyEventKind, KeyModifiers,
+};
 use std::time::Duration;
 
 /// Application events
@@ -34,6 +36,10 @@ impl EventHandler {
 
 /// Process a key event and update app state
 pub fn handle_key_event(app: &mut App, key: KeyEvent) {
+    if key.kind == KeyEventKind::Release {
+        return;
+    }
+
     match key.code {
         KeyCode::Char('q') | KeyCode::Char('Q') => {
             app.quit();
@@ -99,7 +105,7 @@ pub fn handle_key_event(app: &mut App, key: KeyEvent) {
 mod tests {
     use super::*;
     use crate::Theme;
-    use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+    use crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
     use std::path::PathBuf;
 
     fn make_key(code: KeyCode) -> KeyEvent {
@@ -178,6 +184,19 @@ mod tests {
         assert!(!app.show_parsed);
         
         handle_key_event(&mut app, make_key(KeyCode::Char('P')));
+        assert!(app.show_parsed);
+    }
+
+    #[test]
+    fn test_key_release_does_not_repeat_action() {
+        let paths = vec![PathBuf::from("/tmp/test.log")];
+        let mut app = App::new(paths, Theme::default());
+        let key = KeyEvent {
+            kind: KeyEventKind::Release,
+            ..make_key(KeyCode::Char('p'))
+        };
+
+        handle_key_event(&mut app, key);
         assert!(app.show_parsed);
     }
 
