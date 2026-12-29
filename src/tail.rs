@@ -131,13 +131,14 @@ impl TailWatcher {
             if line_bytes == 0 {
                 break;
             }
+            if raw_line.last() != Some(&b'\n') {
+                break;
+            }
             bytes_read += line_bytes as u64;
 
-            if raw_line.last() == Some(&b'\n') {
+            raw_line.pop();
+            if raw_line.last() == Some(&b'\r') {
                 raw_line.pop();
-                if raw_line.last() == Some(&b'\r') {
-                    raw_line.pop();
-                }
             }
             if let Ok(line) = String::from_utf8(raw_line) {
                 lines.push(line);
@@ -211,6 +212,24 @@ mod tests {
         temp_file.write_all(b"second\r\n").unwrap();
         temp_file.flush().unwrap();
         assert_eq!(watcher.read_new_lines(temp_file.path()).unwrap(), vec!["second"]);
+    }
+
+    #[test]
+    fn test_read_new_lines_waits_for_complete_line() {
+        let mut temp_file = NamedTempFile::new().unwrap();
+        let mut watcher = TailWatcher::new().unwrap();
+        watcher.file_positions.insert(temp_file.path().to_path_buf(), 0);
+
+        temp_file.write_all(b"partial").unwrap();
+        temp_file.flush().unwrap();
+        assert!(watcher.read_new_lines(temp_file.path()).is_none());
+
+        temp_file.write_all(b" line\n").unwrap();
+        temp_file.flush().unwrap();
+        assert_eq!(
+            watcher.read_new_lines(temp_file.path()).unwrap(),
+            vec!["partial line"]
+        );
     }
 
     #[test]
