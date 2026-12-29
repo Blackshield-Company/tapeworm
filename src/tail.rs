@@ -121,13 +121,25 @@ impl TailWatcher {
             file.seek(SeekFrom::Start(current_pos)).ok()?;
         }
 
-        let reader = BufReader::new(file);
+        let mut reader = BufReader::new(file);
         let mut lines = Vec::new();
         let mut bytes_read = 0u64;
 
-        for line_result in reader.lines() {
-            if let Ok(line) = line_result {
-                bytes_read += line.len() as u64 + 1; // +1 for newline
+        loop {
+            let mut raw_line = Vec::new();
+            let line_bytes = reader.read_until(b'\n', &mut raw_line).ok()?;
+            if line_bytes == 0 {
+                break;
+            }
+            bytes_read += line_bytes as u64;
+
+            if raw_line.last() == Some(&b'\n') {
+                raw_line.pop();
+                if raw_line.last() == Some(&b'\r') {
+                    raw_line.pop();
+                }
+            }
+            if let Ok(line) = String::from_utf8(raw_line) {
                 lines.push(line);
             }
         }
@@ -184,6 +196,21 @@ mod tests {
         assert_eq!(lines.len(), 2);
         assert_eq!(lines[0], "line2");
         assert_eq!(lines[1], "line3");
+    }
+
+    #[test]
+    fn test_read_new_lines_crlf() {
+        let mut temp_file = NamedTempFile::new().unwrap();
+        let mut watcher = TailWatcher::new().unwrap();
+        watcher.file_positions.insert(temp_file.path().to_path_buf(), 0);
+
+        temp_file.write_all(b"first\r\n").unwrap();
+        temp_file.flush().unwrap();
+        assert_eq!(watcher.read_new_lines(temp_file.path()).unwrap(), vec!["first"]);
+
+        temp_file.write_all(b"second\r\n").unwrap();
+        temp_file.flush().unwrap();
+        assert_eq!(watcher.read_new_lines(temp_file.path()).unwrap(), vec!["second"]);
     }
 
     #[test]
