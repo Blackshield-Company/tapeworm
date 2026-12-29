@@ -97,7 +97,9 @@ fn export_csv(files: &[FileState], output_path: &Path) -> io::Result<()> {
     for file_state in files {
         for parsed in &file_state.parsed_lines {
             for key in parsed.fields.keys() {
-                all_field_names.insert(key.clone());
+                if !matches!(key.as_str(), "file" | "raw" | "level" | "timestamp") {
+                    all_field_names.insert(key.clone());
+                }
             }
         }
     }
@@ -276,6 +278,21 @@ mod tests {
         assert!(content.contains("ERROR"));
         assert!(content.contains("INFO"));
         assert!(content.contains("Something went wrong"));
+    }
+
+    #[test]
+    fn test_export_csv_does_not_duplicate_reserved_headers() {
+        let file = make_test_file_state();
+        let temp_file = NamedTempFile::new().unwrap();
+
+        export_csv(&[file], temp_file.path()).unwrap();
+
+        let mut reader = csv::Reader::from_path(temp_file.path()).unwrap();
+        let headers = reader.headers().unwrap();
+        assert_eq!(
+            headers.iter().collect::<Vec<_>>(),
+            vec!["file", "raw", "level", "timestamp", "message"]
+        );
     }
 
     #[test]
