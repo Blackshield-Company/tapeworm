@@ -176,7 +176,7 @@ impl AggregationEngine {
     fn bucket_key(&self, dt: DateTime<Utc>) -> String {
         let seconds = self.time_window.duration_seconds();
         let timestamp = dt.timestamp();
-        let bucket_start = (timestamp / seconds) * seconds;
+        let bucket_start = timestamp.div_euclid(seconds) * seconds;
         let bucket_dt = DateTime::from_timestamp(bucket_start, 0).unwrap_or(dt);
         bucket_dt.format("%Y-%m-%d %H:%M:%S").to_string()
     }
@@ -352,6 +352,20 @@ mod tests {
         assert_eq!(buckets.len(), 2);
         assert_eq!(buckets[0].1, 2); // First bucket has 2 entries
         assert_eq!(buckets[1].1, 1); // Second bucket has 1 entry
+    }
+
+    #[test]
+    fn test_aggregate_pre_epoch_time_bucket() {
+        let engine = AggregationEngine::new(TimeWindow::OneMinute);
+        let lines = vec![make_parsed_line(
+            None,
+            Some("1969-12-31T23:59:59Z"),
+            vec![],
+        )];
+
+        let result = engine.aggregate(&lines);
+        let buckets = engine.sorted_time_buckets(&result);
+        assert_eq!(buckets, vec![("1969-12-31 23:59:00".to_string(), 1)]);
     }
 
     #[test]
