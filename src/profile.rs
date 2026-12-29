@@ -43,7 +43,7 @@ impl LogProfile {
         Self {
             name: "syslog".to_string(),
             description: "Standard syslog format".to_string(),
-            regex: r"^(?P<timestamp>\w{3}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2})\s+(?P<host>\S+)\s+(?P<process>[^:]+)(?:\[(?P<pid>\d+)\])?:\s+(?P<message>.+)$".to_string(),
+            regex: r"^(?P<timestamp>\w{3}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2})\s+(?P<host>\S+)\s+(?P<process>[^:]+?)(?:\[(?P<pid>\d+)\])?:\s+(?P<message>.+)$".to_string(),
             fields: vec![
                 FieldDef { name: "timestamp".to_string(), field_type: "string".to_string() },
                 FieldDef { name: "host".to_string(), field_type: "string".to_string() },
@@ -163,6 +163,18 @@ mod tests {
         assert_eq!(profile.name, "syslog");
         assert!(!profile.regex.is_empty());
         assert_eq!(profile.fields.len(), 5);
+    }
+
+    #[test]
+    fn test_syslog_profile_captures_pid_separately() {
+        let profile = LogProfile::syslog();
+        let regex = regex::Regex::new(&profile.regex).unwrap();
+        let captures = regex
+            .captures("Jan 15 12:34:56 host sshd[123]: Started session")
+            .unwrap();
+
+        assert_eq!(captures.name("process").unwrap().as_str(), "sshd");
+        assert_eq!(captures.name("pid").unwrap().as_str(), "123");
     }
 
     #[test]
