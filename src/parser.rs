@@ -39,19 +39,24 @@ impl LogLevel {
     /// Detect log level from a message string by looking for level keywords
     pub fn detect_in_message(msg: &str) -> Self {
         let upper = msg.to_uppercase();
-        
+        let contains_keyword = |keywords: &[&str]| {
+            upper
+                .split(|c: char| !c.is_alphanumeric())
+                .any(|word| keywords.contains(&word))
+        };
+
         // Check for explicit level markers in order of severity
-        if upper.contains("FATAL") || upper.contains("CRITICAL") || upper.contains("EMERG") {
+        if contains_keyword(&["FATAL", "CRITICAL", "EMERG", "EMERGENCY"]) {
             LogLevel::Fatal
-        } else if upper.contains("ERROR") || upper.contains(" ERR ") {
+        } else if contains_keyword(&["ERROR", "ERR"]) {
             LogLevel::Error
-        } else if upper.contains("WARN") || upper.contains("WARNING") {
+        } else if contains_keyword(&["WARN", "WARNING"]) {
             LogLevel::Warn
-        } else if upper.contains("INFO") || upper.contains(" INF ") {
+        } else if contains_keyword(&["INFO", "INF"]) {
             LogLevel::Info
-        } else if upper.contains("DEBUG") || upper.contains("DBG") {
+        } else if contains_keyword(&["DEBUG", "DBG"]) {
             LogLevel::Debug
-        } else if upper.contains("TRACE") || upper.contains("TRC") {
+        } else if contains_keyword(&["TRACE", "TRC"]) {
             LogLevel::Trace
         } else {
             LogLevel::Unknown
@@ -225,6 +230,13 @@ mod tests {
         assert_eq!(LogLevel::detect_in_message("TRACE: entering function"), LogLevel::Trace);
         assert_eq!(LogLevel::detect_in_message("FATAL: out of memory"), LogLevel::Fatal);
         assert_eq!(LogLevel::detect_in_message("just a normal message"), LogLevel::Unknown);
+    }
+
+    #[test]
+    fn test_log_level_detection_requires_whole_keywords() {
+        assert_eq!(LogLevel::detect_in_message("No errors were reported"), LogLevel::Unknown);
+        assert_eq!(LogLevel::detect_in_message("The debugger exited"), LogLevel::Unknown);
+        assert_eq!(LogLevel::detect_in_message("[ERR] request failed"), LogLevel::Error);
     }
 
     #[test]
