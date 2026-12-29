@@ -279,6 +279,10 @@ impl AnomalyEngine {
     }
 
     fn detect_new_patterns(&self, current: &BucketHistory) -> Vec<Anomaly> {
+        if self.history.len() < self.config.min_baseline_buckets {
+            return Vec::new();
+        }
+
         let mut anomalies = Vec::new();
 
         // Collect all known field values from history
@@ -597,6 +601,34 @@ mod tests {
             .unwrap()
             .description
             .contains("500"));
+    }
+
+    #[test]
+    fn test_new_pattern_waits_for_minimum_baseline() {
+        let config = AnomalyConfig {
+            min_baseline_buckets: 2,
+            ..Default::default()
+        };
+        let mut engine = AnomalyEngine::new(config);
+
+        let baseline = make_aggregation(
+            100,
+            vec![],
+            vec![("2024-01-15 10:00:00", 100)],
+            vec![("status", vec![("200", 100)])],
+        );
+        engine.detect(&baseline);
+
+        let new_pattern = make_aggregation(
+            100,
+            vec![],
+            vec![("2024-01-15 10:01:00", 100)],
+            vec![("status", vec![("500", 100)])],
+        );
+        let anomalies = engine.detect(&new_pattern);
+        assert!(!anomalies
+            .iter()
+            .any(|a| a.anomaly_type == AnomalyType::NewPattern));
     }
 
     #[test]
